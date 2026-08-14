@@ -5,103 +5,94 @@ import { gsap } from "@/lib/gsap";
 import { useGSAP } from "@gsap/react";
 
 type Particle = {
-  baseX: number;
-  baseY: number;
-  orbitRadius: number;
-  orbitAngle: number;
-  orbitSpeed: number;
-  size: number;
-  opacity: number;
+  angle: number;
+  distance: number;
+  maxDistance: number;
+  speed: number;
+  baseSize: number;
+  brightness: number;
 };
 
-// Depth layers, far to near. Nearer layers get bigger/brighter dots and move
-// more under parallax.
-const LAYERS = [
-  { count: 35, size: [1, 1.6] as const, opacity: [0.12, 0.22] as const, orbit: [4, 10] as const, parallax: 6 },
-  { count: 28, size: [1.6, 2.4] as const, opacity: [0.22, 0.36] as const, orbit: [6, 14] as const, parallax: 14 },
-  { count: 17, size: [2.4, 3.4] as const, opacity: [0.36, 0.55] as const, orbit: [8, 18] as const, parallax: 24 },
-];
+const PARTICLE_COUNT = 220;
+const REPULSION_RADIUS = 90;
+const REPULSION_STRENGTH = 36;
+const PARALLAX_RANGE = 34;
 
 function rand(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
 
-function makeParticles(count: number, size: readonly [number, number], opacity: readonly [number, number], orbit: readonly [number, number], width: number, height: number): Particle[] {
-  return Array.from({ length: count }, () => ({
-    baseX: rand(0, width),
-    baseY: rand(0, height),
-    orbitRadius: rand(orbit[0], orbit[1]),
-    orbitAngle: rand(0, Math.PI * 2),
-    orbitSpeed: rand(0.05, 0.15) * (Math.random() < 0.5 ? 1 : -1),
-    size: rand(size[0], size[1]),
-    opacity: rand(opacity[0], opacity[1]),
-  }));
+function spawnParticle(width: number, height: number, seedInField: boolean): Particle {
+  const maxDistance = Math.hypot(width, height) / 2 + 40;
+  return {
+    angle: rand(0, Math.PI * 2),
+    distance: seedInField ? rand(0, maxDistance) : 0,
+    maxDistance,
+    speed: rand(14, 42),
+    baseSize: rand(1, 2.2),
+    brightness: rand(0.35, 0.85),
+  };
 }
 
 export default function HeroParticles() {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const canvasRefs = useRef<Array<HTMLCanvasElement | null>>([]);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
 
       mm.add("(prefers-reduced-motion: no-preference)", () => {
-        // Derived from our own ref rather than a parent-passed ref: a
-        // child's layout effect can run before the parent's ref is attached,
-        // but this component's own DOM (and its parent element) is always
-        // ready by the time its own effect fires.
         const hero = wrapRef.current?.parentElement ?? null;
-        const canvases = canvasRefs.current.filter((c): c is HTMLCanvasElement => c !== null);
-        if (!hero || canvases.length !== LAYERS.length) return;
+        const canvas = canvasRef.current;
+        if (!hero || !canvas) return;
 
-        const ctxs = canvases.map((c) => c.getContext("2d")!);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         let width = 0;
         let height = 0;
-        let particlesByLayer: Particle[][] = [];
+        let particles: Particle[] = [];
 
-        const resize = () => {
+        const resize = (seedInField: boolean) => {
           const rect = hero.getBoundingClientRect();
           width = rect.width;
           height = rect.height;
-          canvases.forEach((canvas, i) => {
-            canvas.width = Math.round(width * dpr);
-            canvas.height = Math.round(height * dpr);
-            canvas.style.width = `${width}px`;
-            canvas.style.height = `${height}px`;
-            ctxs[i].setTransform(dpr, 0, 0, dpr, 0, 0);
-          });
-          particlesByLayer = LAYERS.map((cfg) =>
-            makeParticles(cfg.count, cfg.size, cfg.opacity, cfg.orbit, width, height)
-          );
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+          canvas.style.width = `${width}px`;
+          canvas.style.height = `${height}px`;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          particles = Array.from({ length: PARTICLE_COUNT }, () => spawnParticle(width, height, seedInField));
         };
-        resize();
+        resize(true);
 
-        const resizeObserver = new ResizeObserver(resize);
+        const resizeObserver = new ResizeObserver(() => resize(true));
         resizeObserver.observe(hero);
 
-        // One quickTo pair per layer (not per particle) driving each canvas's
-        // own CSS transform for the parallax shift.
-        const xTos = canvases.map((canvas) => gsap.quickTo(canvas, "x", { duration: 0.6, ease: "power3" }));
-        const yTos = canvases.map((canvas) => gsap.quickTo(canvas, "y", { duration: 0.6, ease: "power3" }));
+        // Smoothed parallax origin offset (plain object — quickTo targets its
+        // numeric props directly, read back inside the render loop).
+        const parallax = { x: 0, y: 0 };
+        const parallaxXTo = gsap.quickTo(parallax, "x", { duration: 0.6, ease: "power3" });
+        const parallaxYTo = gsap.quickTo(parallax, "y", { duration: 0.6, ease: "power3" });
 
         const isTouch = window.matchMedia("(pointer: coarse)").matches;
 
+        // Mouse handler only records the raw point — cheap, no layout reads,
+        // no per-particle work. All the actual math happens once per tick.
+        let rawMouseX = -9999;
+        let rawMouseY = -9999;
+        let hasMouse = false;
         const handleMove = (e: MouseEvent) => {
-          const rect = hero.getBoundingClientRect();
-          const relX = (e.clientX - rect.left - rect.width / 2) / (rect.width / 2);
-          const relY = (e.clientY - rect.top - rect.height / 2) / (rect.height / 2);
-          LAYERS.forEach((cfg, i) => {
-            xTos[i](relX * cfg.parallax);
-            yTos[i](relY * cfg.parallax);
-          });
+          rawMouseX = e.clientX;
+          rawMouseY = e.clientY;
+          hasMouse = true;
         };
         const handleLeave = () => {
-          LAYERS.forEach((_, i) => {
-            xTos[i](0);
-            yTos[i](0);
-          });
+          hasMouse = false;
+          parallaxXTo(0);
+          parallaxYTo(0);
         };
 
         if (!isTouch) {
@@ -109,51 +100,75 @@ export default function HeroParticles() {
           hero.addEventListener("mouseleave", handleLeave);
         }
 
-        let rafId: number | null = null;
-        let lastTime = 0;
+        let isVisible = true;
 
-        const draw = (time: number) => {
-          const dt = lastTime ? Math.min((time - lastTime) / 1000, 0.05) : 0;
-          lastTime = time;
+        const tick = (_time: number, deltaMS: number) => {
+          if (!isVisible) return;
+          const dt = Math.min(deltaMS / 1000, 0.05);
 
-          particlesByLayer.forEach((particles, i) => {
-            const ctx = ctxs[i];
-            ctx.clearRect(0, 0, width, height);
-            for (const p of particles) {
-              p.orbitAngle += p.orbitSpeed * dt;
-              const x = p.baseX + Math.cos(p.orbitAngle) * p.orbitRadius;
-              const y = p.baseY + Math.sin(p.orbitAngle) * p.orbitRadius;
-              ctx.beginPath();
-              ctx.arc(x, y, p.size, 0, Math.PI * 2);
-              ctx.fillStyle = `rgba(255, 255, 255, ${p.opacity})`;
-              ctx.fill();
-            }
-          });
-
-          rafId = requestAnimationFrame(draw);
-        };
-
-        const startLoop = () => {
-          if (rafId === null) {
-            lastTime = 0;
-            rafId = requestAnimationFrame(draw);
+          // Resolve this frame's mouse-derived values once (rect read is
+          // isolated here, not inside the mousemove event handler).
+          let mouseCanvasX = -9999;
+          let mouseCanvasY = -9999;
+          if (hasMouse) {
+            const rect = hero.getBoundingClientRect();
+            const relX = (rawMouseX - rect.left - rect.width / 2) / (rect.width / 2);
+            const relY = (rawMouseY - rect.top - rect.height / 2) / (rect.height / 2);
+            // mouse moves left -> origin shifts right, so invert sign
+            parallaxXTo(-relX * PARALLAX_RANGE);
+            parallaxYTo(-relY * PARALLAX_RANGE);
+            mouseCanvasX = rawMouseX - rect.left;
+            mouseCanvasY = rawMouseY - rect.top;
           }
-        };
-        const stopLoop = () => {
-          if (rafId !== null) {
-            cancelAnimationFrame(rafId);
-            rafId = null;
+
+          const originX = width / 2 + parallax.x;
+          const originY = height / 2 + parallax.y;
+
+          ctx.clearRect(0, 0, width, height);
+
+          for (const p of particles) {
+            p.distance += p.speed * dt;
+            if (p.distance >= p.maxDistance) {
+              Object.assign(p, spawnParticle(width, height, false));
+              continue;
+            }
+
+            const t = p.distance / p.maxDistance;
+            let opacity: number;
+            if (t < 0.08) opacity = t / 0.08;
+            else if (t > 0.75) opacity = 1 - (t - 0.75) / 0.25;
+            else opacity = 1;
+            opacity *= p.brightness;
+
+            const size = p.baseSize * (0.6 + 0.9 * t);
+
+            let x = originX + Math.cos(p.angle) * p.distance;
+            let y = originY + Math.sin(p.angle) * p.distance;
+
+            const dx = x - mouseCanvasX;
+            const dy = y - mouseCanvasY;
+            const distToMouse = Math.hypot(dx, dy);
+            if (distToMouse < REPULSION_RADIUS && distToMouse > 0.01) {
+              const push = (1 - distToMouse / REPULSION_RADIUS) * REPULSION_STRENGTH;
+              x += (dx / distToMouse) * push;
+              y += (dy / distToMouse) * push;
+            }
+
+            ctx.beginPath();
+            ctx.arc(x, y, size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(127, 185, 248, ${opacity})`;
+            ctx.fill();
           }
         };
 
         const io = new IntersectionObserver(
           ([entry]) => {
-            if (entry.isIntersecting) {
-              canvases.forEach((c) => (c.style.willChange = "transform"));
-              startLoop();
+            isVisible = entry.isIntersecting;
+            canvas.style.willChange = isVisible ? "transform" : "auto";
+            if (isVisible) {
+              gsap.ticker.add(tick);
             } else {
-              stopLoop();
-              canvases.forEach((c) => (c.style.willChange = "auto"));
+              gsap.ticker.remove(tick);
             }
           },
           { threshold: 0 }
@@ -161,7 +176,7 @@ export default function HeroParticles() {
         io.observe(hero);
 
         return () => {
-          stopLoop();
+          gsap.ticker.remove(tick);
           io.disconnect();
           resizeObserver.disconnect();
           if (!isTouch) {
@@ -177,16 +192,8 @@ export default function HeroParticles() {
   );
 
   return (
-    <div ref={wrapRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      {LAYERS.map((_, i) => (
-        <canvas
-          key={i}
-          ref={(el) => {
-            canvasRefs.current[i] = el;
-          }}
-          className="absolute inset-0"
-        />
-      ))}
+    <div ref={wrapRef} aria-hidden className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+      <canvas ref={canvasRef} className="absolute inset-0 top-0 left-0 size-full" />
     </div>
   );
 }

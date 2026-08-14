@@ -53,16 +53,16 @@ export default function Hero() {
       <div
         ref={glowRef}
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_82%,rgba(0,116,236,0.5)_0%,rgba(0,116,236,0.19)_45%,rgba(0,116,236,0)_100%)]"
+        className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_60%_45%_at_50%_82%,rgba(0,116,236,0.5)_0%,rgba(0,116,236,0.19)_45%,rgba(0,116,236,0)_100%)]"
       />
 
       <HeroParticles />
 
-      <p className="hero-eyebrow relative text-sm font-semibold text-[var(--text-link-inverse)]">
+      <p className="hero-eyebrow relative z-10 text-sm font-semibold text-[var(--text-link-inverse)]">
         MXM Global (Pvt) Ltd · Bengaluru, India
       </p>
 
-      <h1 className="relative max-w-[17ch] text-[34px] font-semibold leading-[1.1] tracking-tight text-[var(--text-on-brand)] tablet:max-w-[20ch] tablet:text-[52px] desktop:max-w-[22ch] desktop:text-[72px] desktop:leading-[1.08] desktop:tracking-[-2.52px]">
+      <h1 className="relative z-10 max-w-[17ch] text-[34px] font-semibold leading-[1.1] tracking-tight text-[var(--text-on-brand)] tablet:max-w-[20ch] tablet:text-[52px] desktop:max-w-[22ch] desktop:text-[72px] desktop:leading-[1.08] desktop:tracking-[-2.52px]">
         <span className="block overflow-hidden">
           <span className="hero-line-inner block">Technology, fintech, and the</span>
         </span>
@@ -71,12 +71,12 @@ export default function Hero() {
         </span>
       </h1>
 
-      <p className="hero-subhead relative max-w-[36ch] text-base leading-[1.6] text-[var(--text-on-inverse)] tablet:max-w-[46ch] tablet:text-lg desktop:max-w-[56ch] desktop:text-[19px]">
+      <p className="hero-subhead relative z-10 max-w-[36ch] text-base leading-[1.6] text-[var(--text-on-inverse)] tablet:max-w-[46ch] tablet:text-lg desktop:max-w-[56ch] desktop:text-[19px]">
         We build digital and financial products — and connect businesses to
         opportunities in markets they can&apos;t reach on their own.
       </p>
 
-      <div className="hero-actions relative flex w-full flex-col items-center gap-3 tablet:w-auto tablet:flex-row tablet:gap-2">
+      <div className="hero-actions relative z-10 flex w-full flex-col items-center gap-3 tablet:w-auto tablet:flex-row tablet:gap-2">
         <PillButton href="#contact" variant="inverse" className="w-full tablet:w-auto" magnetic>
           Talk to us
         </PillButton>

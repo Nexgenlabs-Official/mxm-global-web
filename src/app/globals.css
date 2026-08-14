@@ -1,26 +1,52 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --surface-page: #ffffff;
+  --surface-sunken: #f7f9fc;
+  --surface-brand: #ebf4fe;
+  --surface-inverse: #0a1119;
+
+  --text-primary: #131c2b;
+  --text-secondary: #66748a;
+  --text-secondary-tinted: #4e5a6b;
+  --text-eyebrow: #4e5a6b;
+  --text-muted: #9aa6b8;
+  --text-link: #004c9b;
+  --text-link-inverse: #7fb9f8;
+  --text-on-brand: #ffffff;
+  --text-on-inverse: #ffffff;
+
+  --action-primary: #0060c4;
+
+  --border-default: #dce3ed;
+  --border-brand: #0074ec;
+  --border-on-inverse: #2b3648;
+
+  --radius-pill: 999px;
+  --radius-card: 36px;
+  --radius-md: 28px;
+
+  --space-2: 8px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+  --space-7: 72px;
+  --space-8: 96px;
+  --space-9: 128px;
+  --space-gutter: 12px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-background: var(--surface-page);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-figtree);
+  --font-mono: var(--font-roboto-mono);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --breakpoint-tablet: 834px;
+  --breakpoint-desktop: 1440px;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--surface-page);
+  color: var(--text-primary);
 }
